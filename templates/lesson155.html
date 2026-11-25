@@ -1,0 +1,42 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>Flashメッセージテスト</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='lesson154.css') }}">
+</head>
+<body>
+
+    <h1>Flashメッセージテスト</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+
+        {% for category, message in messages %}
+
+            <div class="result {{ category }}">
+                <p>{{ message }}</p>
+            </div>
+
+        {% endfor %}
+
+    {% endwith %}
+
+    <hr>
+
+    <form action="/test/success" method="post">
+        <p><button type="submit">登録成功テスト</button></p>
+    </form>
+
+    <form action="/test/not_found" method="post">
+        <p><button type="submit">対象なしテスト</button></p>
+    </form>
+
+    <form action="/test/db_error" method="post">
+        <p><button type="submit">DBエラーテスト</button></p>
+    </form>
+
+</body>
+</html>

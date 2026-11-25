@@ -1,0 +1,41 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>SQLite処理結果テスト</title>
+</head>
+<body>
+
+    <h1>SQLite処理結果テスト</h1>
+
+    {% if status == "success" %}
+
+        <h2>処理成功</h2>
+        <p>{{ message }}</p>
+        <p>登録ID：{{ person_id }}</p>
+
+    {% elif status == "not_found" %}
+
+        <h2>対象なし</h2>
+        <p>{{ message }}</p>
+
+    {% elif status == "db_error" %}
+
+        <h2>処理失敗</h2>
+        <p>{{ message }}</p>
+
+    {% else %}
+
+        <h2>不明な処理結果</h2>
+
+    {% endif %}
+
+    <hr>
+
+    <p><a href="/">登録成功テスト</a></p>
+    <p><a href="/not_found">対象なしテスト</a></p>
+    <p><a href="/db_error">DBエラーテスト</a></p>
+
+</body>
+</html>
