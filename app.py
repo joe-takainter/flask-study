@@ -1,12 +1,18 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, abort
 import os
 import sqlite3
+import logging
+import db_operations_v2
+from result_messages import get_result_message
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(levelname)s %(message)s"
+)
 
 app = Flask(__name__)
 
 app.secret_key = os.environ["FLASK_SECRET_KEY"]
-
 
 def get_db_connection():
 
@@ -399,16 +405,20 @@ def add_person():
 
                 else:
 
-                    success = insert_person(
+                    result = db_operations_v2.insert_person(
                         connection,
                         name,
                         age,
                         hobby
                     )
 
-                    if success:
+                    message, category = get_result_message(
+                        result, "insert"
+                    )
 
-                        flash("登録しました！", "success")
+                    if result["status"] == "success":
+
+                        flash(message, category)
 
                         return redirect(
                             url_for("show_people")
@@ -416,10 +426,7 @@ def add_person():
 
                     else:
 
-                        error = (
-                            "データベースの登録中に"
-                            "エラーが発生しました。"
-                        )
+                        error = message
 
             finally:
 
@@ -435,137 +442,154 @@ def add_person():
 
 
 
+
 @app.route("/delete/<int:person_id>", methods=["GET", "POST"])
 def delete_person(person_id):
 
     connection = get_db_connection()
 
-    person = get_person_by_id(
-        connection,
-        person_id
-    )
+    try:
 
-    if person is None:
-
-        connection.close()
-
-        flash("その人は登録されていません。", "warning")
-
-        return redirect(url_for("show_people"))
-
-    if request.method == "POST":
-
-        success = delete_person_from_db(
-            connection,
-            person_id
+        person = get_person_by_id(
+            connection, person_id
         )
 
-        connection.close()
-
-        if success:
-
-            flash("削除しました！", "success")
-
-        else:
+        if person is None:
 
             flash(
-                "データベースの削除中にエラーが発生しました。",
-                "error"
+                "その人は登録されていません。",
+                "warning"
             )
 
-        return redirect(
-            url_for("show_people")
+            return redirect(url_for("show_people"))
+
+        if request.method == "POST":
+
+            result = db_operations_v2.delete_person(
+                connection,
+                person_id
+            )
+
+            message, category = get_result_message(
+                result, "delete"
+            )
+
+            flash(message, category)
+
+            return redirect(
+                url_for("show_people")
+            )
+
+        return render_template(
+            "delete_confirm.html",
+            person=person
         )
 
-    connection.close()
+    finally:
 
-    return render_template(
-        "delete_confirm.html",
-        person=person
-    )
+        connection.close()
+
+
+
 
 @app.route("/edit/<int:person_id>", methods=["GET", "POST"])
 def edit_person(person_id):
 
     connection = get_db_connection()
 
-    person = connection.execute(
-        "SELECT * FROM people WHERE id = ?",
-        (person_id,)
-    ).fetchone()
+    try:
 
-    if person is None:
-
-        connection.close()
-
-        flash("その人は登録されていません。", "warning")
-
-        return redirect(url_for("show_people"))
-
-    error = ""
-
-    if request.method == "POST":
-
-        name = request.form["name"].strip()
-        age = request.form["age"].strip()
-        hobby = request.form["hobby"].strip()
-
-        error = validate_person_input(
-            name,
-            age
+        person = get_person_by_id(
+            connection, person_id
         )
 
-        if error == "":
+        if person is None:
 
-            if person_name_exists(
-                connection,
-                name,
-                person_id
-            ):
+            flash(
+                "その人は登録されていません。",
+                "warning"
+            )
 
-                error = "同じ名前が登録されています。"
+            return redirect(url_for("show_people"))
 
-            else:
+        error = ""
 
-                update_person(
-                    connection,
-                    person_id,
-                    name,
-                    age,
-                    hobby
-                )
+        if request.method == "POST":
 
-                connection.close()
+            name = request.form["name"].strip()
+            age = request.form["age"].strip()
+            hobby = request.form["hobby"].strip()
 
-                flash("更新しました！", "success")
+            error = validate_person_input(name, age)
 
-                return redirect(
-                    url_for(
-                        "person_detail",
-                        person_id=person_id
+            if error == "":
+
+                if person_name_exists(
+                    connection, name, person_id
+                ):
+
+                    error = "同じ名前が登録されています。"
+
+                else:
+
+                    result = db_operations_v2.update_person(
+                        connection,
+                        person_id,
+                        name,
+                        age,
+                        hobby
                     )
-                )
 
-        connection.close()
+                    message, category = get_result_message(
+                        result, "update"
+                    )
+
+                    if result["status"] == "success":
+
+                        flash(message, category)
+
+                        return redirect(
+                            url_for(
+                                "person_detail",
+                                person_id=person_id
+                            )
+                        )
+
+                    elif result["status"] == "not_found":
+
+                        flash(message, category)
+
+                        return redirect(
+                            url_for("show_people")
+                        )
+
+                    else:
+
+                        error = message
+
+            return render_template(
+                "edit.html",
+                person={
+                    "id": person_id,
+                    "name": name,
+                    "age": age,
+                    "hobby": hobby
+                },
+                error=error
+            )
 
         return render_template(
             "edit.html",
-            person={
-                "id": person_id,
-                "name": name,
-                "age": age,
-                "hobby": hobby
-            },
+            person=person,
             error=error
         )
 
-    connection.close()
+    finally:
 
-    return render_template(
-        "edit.html",
-        person=person,
-        error=error
-    )
+        connection.close()
+
+
+
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)
