@@ -1,7 +1,7 @@
 
 import sqlite3
 
-from app import update_person
+from db_operations_legacy import update_person
 
 connection = sqlite3.connect(":memory:")
 

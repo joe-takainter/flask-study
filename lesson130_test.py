@@ -1,7 +1,7 @@
 
 import sqlite3
 
-from app import delete_person_from_db
+from db_operations_legacy import delete_person_from_db
 
 connection = sqlite3.connect(":memory:")
 
